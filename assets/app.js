@@ -40,6 +40,15 @@
   const ymd = (p) => p.date.split('-').map(Number);
   const dayHref = (p) => { const [y, m, d] = ymd(p); return `#${y}-${m}-${weekOf(d)}-${d}`; };
   const link = (p) => `${dayHref(p)}-${p.id}`;
+  /* زر «سجّل بالنشاط الجاي»: تحت منشورات النوادي والدورات، ما عدا إعلانات التوظيف.
+     للتغيير أضف داخل config.js: whatsapp: `96171171119` أو signup: [`clubs`, `courses`, `fusion`] */
+  const PHONE = String(CFG.whatsapp || '96171171119').replace(/\D/g, ''), JOIN = CFG.signup || ['clubs', 'courses'];
+  const canJoin = (p) => JOIN.includes(p.cat) && !/\bhiring\b/i.test(p.text);
+  const joinBtn = (p) => {
+    if (!canJoin(p)) return '';
+    const msg = `مرحبا RoboGeex 👋\nبدي سجّل بالنشاط الجاي.\n\nشفت هالمنشور على «ذاكرة روبوغيكس»:\n${p.title}\n${location.origin}${location.pathname}${link(p)}\n\nاسم المشترك وعمره: `;
+    return `<a class="btn join" href="https://wa.me/${PHONE}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1.3-4A8 8 0 1 1 8.3 19z M8.5 11h7 M8.5 14h4"/></svg><span>سجّل بالنشاط الجاي<small>عبر واتساب</small></span></a>`;
+  };
   const longDate = (p) => { const [y, m, d] = ymd(p); return `${weekday(y, m, d)} ${d} ${MONTHS[m - 1]} ${y}`; };
   const cardTag = (n, href, cls, inner) => n ? `<a class="card ${cls}" href="${href}">${inner}</a>` : `<div class="card off ${cls}">${inner}</div>`;
   const icon = (p) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[catOf(p.cat).icon] || ICONS.note}"/></svg>`;
@@ -167,7 +176,7 @@
       <div class="body"><span class="tag">${esc(catOf(p.cat).label)}${p.video ? ' · فيديو' : ''}</span>
       <p class="text cut" dir="${dir(p.text)}">${esc(p.text || 'منشور بدون نص')}</p><button type="button" class="more" hidden>اقرأ المزيد</button>
       ${s.length ? `<div class="stats">${s.map((x) => `<span>${x[0]} ${x[1]}</span>`).join('')}</div>` : ''}
-      ${p.url ? `<a class="btn" href="${esc(p.url)}" target="_blank" rel="noopener">المنشور الأصلي على فيسبوك</a>` : ''}</div></article>`;
+      <div class="cta">${joinBtn(p)}${p.url ? `<a class="btn ${canJoin(p) ? 'ghost' : ''}" href="${esc(p.url)}" target="_blank" rel="noopener">المنشور الأصلي على فيسبوك</a>` : ''}</div></div></article>`;
   }
   function viewDay(y, m, w, d, hit) {
     const p = dayPosts(y, m, d);
@@ -252,7 +261,7 @@
      لتغيير بيانات التواصل: أضف contact بنفس الشكل داخل config.js */
   const CONTACT = CFG.contact || {
     address: 'شتورا، الطريق العام، خلف مختبر HDC',
-    links: [['واتساب', 'https://wa.me/96171171119', '+961 71 171 119'], ['البريد', 'mailto:info@robogeex.com', 'info@robogeex.com'], ['الموقع', 'https://www.robogeex.com', 'robogeex.com'], ['فيسبوك', 'https://www.facebook.com/robogeexacademy', 'robogeexacademy']]
+    links: [['واتساب', `https://wa.me/${PHONE}`, PHONE.replace(/^(961)(\d\d)(\d{3})(\d{3})$/, '+$1 $2 $3 $4')], ['البريد', 'mailto:info@robogeex.com', 'info@robogeex.com'], ['الموقع', 'https://www.robogeex.com', 'robogeex.com'], ['فيسبوك', 'https://www.facebook.com/robogeexacademy', 'robogeexacademy']]
   };
   function memories() {
     const now = new Date(), m = now.getMonth() + 1, w = weekOf(now.getDate()), best = (l) => [...l].sort((a, b) => (b.images.length > 0) - (a.images.length > 0) || b.likes - a.likes)[0];
