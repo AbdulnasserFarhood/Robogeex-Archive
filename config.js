@@ -4,8 +4,8 @@
 // ================================================
 globalThis.CONFIG = {
 
-  title: `RoboGeex Archive`,
-  subtitle: `ذاكرة الأكاديمية: فعالياتنا وإنجازاتنا ومشاريع طلابنا منذ 2020`,
+  title: `ذاكرة روبوغيكس - RoboGeex Mem`,
+  subtitle: `من البقاع إلى العالم: مسيرة RoboGeex يوماً بيوم`,
   footer: `RoboGeex Academy`,
 
   // التاريخ يُحسب بتوقيت لبنان
