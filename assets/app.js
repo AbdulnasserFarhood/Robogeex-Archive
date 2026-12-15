@@ -163,6 +163,7 @@
     running.forEach((a) => a.cancel()); running = [];
     const q = qBox.value.trim(), v = q ? { html: () => viewSearch(q), lv: 5 } : route();
     app.innerHTML = v.html();
+    if (!opts.still) footer();
     if (!opts.stay) window.scrollTo(0, 0);
     app.querySelectorAll('.text').forEach((t) => { if (t.scrollHeight > t.clientHeight + 4) t.nextElementSibling.hidden = false; else t.classList.remove('cut'); });
     if (v.id) { const t = document.getElementById('post-' + v.id); if (t) t.scrollIntoView({ block: 'center' }); }
@@ -188,6 +189,58 @@
       running.push(e.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 260, delay: (moved ? 200 : 120) + Math.min(k, 40) * 8, easing: 'ease-out', fill: 'backwards' }));
     });
   }
+
+  /* ---------- الفوتر ----------
+     خريطة كل الأشهر، ذكريات هذا الأسبوع، منشور عشوائي، والتواصل.
+     لتغيير بيانات التواصل: أضف contact بنفس الشكل داخل config.js */
+  const CONTACT = CFG.contact || {
+    address: 'شتورا، الطريق العام، خلف مختبر HDC',
+    links: [['واتساب', 'https://wa.me/96171171119', '+961 71 171 119'], ['البريد', 'mailto:info@robogeex.com', 'info@robogeex.com'], ['الموقع', 'https://www.robogeex.com', 'robogeex.com'], ['فيسبوك', 'https://www.facebook.com/robogeexacademy', 'robogeexacademy']]
+  };
+  const link = (p) => `${dayHref(p)}-${p.id}`;
+  function memories() {
+    const now = new Date(), m = now.getMonth() + 1, w = weekOf(now.getDate()), best = (l) => [...l].sort((a, b) => (b.images.length > 0) - (a.images.length > 0) || b.likes - a.likes)[0];
+    const past = years.filter((y) => y < now.getFullYear());
+    const week = past.map((y) => best(weekPosts(y, m, w))).filter(Boolean);
+    return week.length ? ['في مثل هذا الأسبوع', week.slice(0, 3)] : ['في مثل هذا الشهر', past.map((y) => best(monthPosts(y, m))).filter(Boolean).slice(0, 3)];
+  }
+  let footSeen = false;
+  function footer() {
+    const [y0, m0] = location.hash.slice(1).split('-').map(Number), f = $('#foot');
+    const max = Math.max(1, ...years.flatMap((y) => range(1, 12).map((m) => monthPosts(y, m).length)));
+    const [memTitle, mem] = memories(), last = all[all.length - 1];
+    const note = cat === 'all' ? 'مرّر على أي شهر، واضغط لتفتحه' : `التصنيف: ${esc(catOf(cat).label)}`;
+    f.innerHTML = `<section class="f-map"><h2>كل الأرشيف بنظرة</h2><p class="f-read" aria-live="polite" data-note="${note}">${note}</p>
+      <div class="map"><i></i>${range(1, 12).map((m) => `<span class="mo" aria-hidden="true">${m}</span>`).join('')}${years.map((y) => `<a class="yr" href="#${y}">${y}</a>${range(1, 12).map((m) => {
+        const n = monthPosts(y, m).length, t = `${MONTHS[m - 1]} ${y}: ${count(n)}`;
+        return n ? `<a class="cell bg-${level(n, max)}" href="#${y}-${m}" data-t="${t}" aria-label="${t}" ${y === y0 && m === m0 ? 'aria-current="true"' : ''}></a>` : `<span class="cell bg-l0" data-t="${t}"></span>`;
+      }).join('')}`).join('')}</div></section>
+      <section class="f-mem"><h2>${mem.length ? memTitle : 'اكتشف الأرشيف'}</h2>${mem.map((p) => `<a class="mem" href="${link(p)}"><span class="pic"><i class="bg"></i>${icon(p)}${img(p.images[0])}</span><span><b>${p.date.slice(0, 4)}</b><span dir="${dir(p.title)}">${esc(p.title)}</span></span></a>`).join('')}
+        <button type="button" class="btn" data-random>افتح منشوراً عشوائياً</button></section>
+      <section class="f-con"><h2>تواصل معنا</h2><ul>${CONTACT.links.map(([t, h, v]) => `<li><span>${esc(t)}</span><a href="${esc(h)}" target="_blank" rel="noopener" dir="ltr">${esc(v)}</a></li>`).join('')}</ul><p>${esc(CONTACT.address)}</p></section>
+      <div class="f-end"><span>${esc(CFG.footer)} · ${count(all.length)}، آخرها ${longDate(last)}</span><span class="acts"><button type="button" data-copy>انسخ رابط هذه الصفحة</button><button type="button" data-top>إلى الأعلى</button></span></div>`;
+    if (!footSeen && !reduce.matches) {
+      const io = new IntersectionObserver((e) => {
+        if (!e.some((x) => x.isIntersecting)) return;
+        io.disconnect(); footSeen = true;
+        f.querySelectorAll('.cell').forEach((c, i) => c.animate([{ transform: 'scale(0)' }, { transform: 'none' }], { duration: 320, delay: (i % 12 + Math.floor(i / 12)) * 28, easing: 'cubic-bezier(.34,1.5,.64,1)', fill: 'backwards' }));
+      }, { threshold: .3 });
+      io.observe(f.querySelector('.map'));
+    }
+  }
+  const foot = $('#foot');
+  const read = (e) => { const r = foot.querySelector('.f-read'), c = e.target.closest('.cell'); if (r) r.textContent = c && e.type !== 'pointerleave' ? c.dataset.t : r.dataset.note; };
+  ['pointerover', 'focusin', 'pointerleave', 'focusout'].forEach((t) => foot.addEventListener(t, read));
+  foot.addEventListener('click', async (e) => {
+    const b = e.target.closest('button');
+    if (!b) { const a = e.target.closest('a[href^="#"]'); if (a && a.getAttribute('href') === location.hash) { e.preventDefault(); qBox.value = ''; render(); } return; }
+    if ('top' in b.dataset) window.scrollTo({ top: 0, behavior: reduce.matches ? 'auto' : 'smooth' });
+    else if ('random' in b.dataset) { const pool = shown.filter((p) => link(p) !== location.hash); if (pool.length) location.hash = link(pool[Math.floor(Math.random() * pool.length)]); }
+    else if ('copy' in b.dataset) {
+      let ok = true; try { await navigator.clipboard.writeText(location.href); } catch { ok = false; }
+      b.textContent = ok ? 'تم نسخ الرابط' : 'انسخه من شريط العنوان'; setTimeout(() => { b.textContent = 'انسخ رابط هذه الصفحة'; }, 2200);
+    }
+  });
 
   /* ---------- الأحداث ---------- */
   function goYear(y) {
@@ -253,7 +306,6 @@
   }
   async function getJson(u) { try { const r = await fetch(u, { cache: 'no-cache' }); return r.ok ? await r.json() : null; } catch { return null; } }
   (async function () {
-    $('#foot').textContent = CFG.footer;
     if (location.protocol !== 'file:') {
       const ready = await getJson('data/archive.json');
       if (Array.isArray(ready) && ready.length) return start(ready);
