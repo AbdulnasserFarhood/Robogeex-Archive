@@ -1,0 +1,267 @@
+// يرسم الأرشيف ويحرّك البطاقات. لا تحتاج لتعديله عادةً: الإعدادات في config.js
+(function () {
+  const CFG = globalThis.CONFIG, A = globalThis.Archive;
+  const $ = (s) => document.querySelector(s);
+  const app = $('#app'), qBox = $('#q'), viewer = $('#viewer');
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+  const MONTHS = ['كانون الثاني', 'شباط', 'آذار', 'نيسان', 'أيار', 'حزيران', 'تموز', 'آب', 'أيلول', 'تشرين الأول', 'تشرين الثاني', 'كانون الأول'];
+  const DAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+  const ICONS = {
+    robot: 'M12 8V4H8 M4 8h16v12H4z M2 14h2 M20 14h2 M9 13v2 M15 13v2',
+    trophy: 'M8 21h8 M12 17v4 M7 4h10v5a5 5 0 0 1-10 0z M7 6H4v1a3 3 0 0 0 3 3 M17 6h3v1a3 3 0 0 1-3 3',
+    cube: 'M12 3l8 4.5v9L12 21l-8-4.5v-9z M12 12l8-4.5 M12 12v9 M12 12L4 7.5',
+    horn: 'M3 11v3l14 4V6z M17 9a3 3 0 0 1 0 6 M7 15v3a2 2 0 0 0 4 0v-2',
+    people: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z M2.5 20v-1a5 5 0 0 1 5-5h3a5 5 0 0 1 5 5v1 M16 4.3a3.5 3.5 0 0 1 0 6.4 M18 14.4a5 5 0 0 1 3.5 4.6v1',
+    star: 'M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z',
+    book: 'M12 6v14 M12 6C10 4.5 7 4 3 4v14c4 0 7 .5 9 2 2-1.5 5-2 9-2V4c-4 0-7 .5-9 2',
+    bulb: 'M9 18h6 M10 21h4 M8.5 14.5A6 6 0 1 1 15.5 14.5c-.6.6-.8 1.5-.8 2.5H9.3c0-1-.2-1.9-.8-2.5z',
+    note: 'M5 4h14v16H5z M9 9h6 M9 13h6'
+  };
+  const CATS = CFG.categories.concat([{ id: 'other', label: CFG.otherLabel, icon: 'note' }]);
+  const catOf = (id) => CATS.find((c) => c.id === id) || CATS[CATS.length - 1];
+
+  let all = [], shown = [], byDay = new Map(), years = [], cat = 'all', yearNow = null, limit = 24;
+
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
+  const two = (n) => String(n).padStart(2, '0');
+  const dim = (y, m) => new Date(y, m, 0).getDate();
+  const weekday = (y, m, d) => DAYS[new Date(y, m - 1, d).getDay()];
+  const weekOf = (d) => Math.min(4, Math.ceil(d / 7));
+  // أربعة أسابيع لكل شهر: الرابع من 22 إلى آخر الشهر
+  const weekDays = (y, m, w) => range(w * 7 - 6, w === 4 ? dim(y, m) : w * 7);
+  const dayPosts = (y, m, d) => byDay.get(y + '-' + two(m) + '-' + two(d)) || [];
+  const weekPosts = (y, m, w) => weekDays(y, m, w).flatMap((d) => dayPosts(y, m, d));
+  const monthPosts = (y, m) => range(1, dim(y, m)).flatMap((d) => dayPosts(y, m, d));
+  const count = (n) => n === 0 ? 'لا منشورات' : n === 1 ? 'منشور واحد' : n === 2 ? 'منشوران' : n % 100 >= 3 && n % 100 <= 10 ? n + ' منشورات' : n % 100 < 3 ? n + ' منشور' : n + ' منشوراً';
+  const level = (n, max) => n === 0 ? 'l0' : n / max > .66 ? 'l3' : n / max > .33 ? 'l2' : 'l1';
+  const bg = (key) => `<i class="bg" data-k="${key}"></i>`;
+  const ymd = (p) => p.date.split('-').map(Number);
+  const dayHref = (p) => { const [y, m, d] = ymd(p); return `#${y}-${m}-${weekOf(d)}-${d}`; };
+  const longDate = (p) => { const [y, m, d] = ymd(p); return `${weekday(y, m, d)} ${d} ${MONTHS[m - 1]} ${y}`; };
+  const cardTag = (n, href, cls, inner) => n ? `<a class="card ${cls}" href="${href}">${inner}</a>` : `<div class="card off ${cls}">${inner}</div>`;
+  const icon = (p) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[catOf(p.cat).icon] || ICONS.note}"/></svg>`;
+  const dir = (t) => /[\u0600-\u06FF]/.test(t) || !/[A-Za-z]/.test(t) ? 'rtl' : 'ltr';
+  const img = (src) => src ? `<img src="${esc(src)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : '';
+
+  function index() {
+    shown = cat === 'all' ? all : all.filter((p) => p.cat === cat);
+    byDay = new Map();
+    shown.forEach((p) => { if (!byDay.has(p.date)) byDay.set(p.date, []); byDay.get(p.date).push(p); });
+    years = [...new Set(all.map((p) => +p.date.slice(0, 4)))].sort((a, b) => b - a);
+  }
+
+  /* ---------- الشاشات ---------- */
+  const chips = () => {
+    const have = CATS.filter((c) => all.some((p) => p.cat === c.id));
+    return have.length < 2 ? '' : `<div class="chips" role="group" aria-label="التصنيف">${[{ id: 'all', label: 'الكل' }, ...have].map((c) => `<button type="button" data-cat="${esc(c.id)}" aria-pressed="${cat === c.id}">${esc(c.label)}</button>`).join('')}</div>`;
+  };
+  const bar = (parts) => `<div class="bar"><nav class="crumbs" aria-label="مسار التصفح">${[['كل السنوات', '#home'], ...parts].map(([t, h], i, a) => i === a.length - 1 ? `<span aria-current="page">${t}</span>` : `<a href="${h}">${t}</a>`).join('')}</nav>${chips()}</div>`;
+  const head = (key, cls, title, sub) => `<div class="card head ${cls}">${bg(key)}<div class="c"><h1>${title}</h1><span>${sub}</span></div></div>`;
+
+  function yearCard(y) {
+    const c = range(1, 12).map((m) => monthPosts(y, m).length), max = Math.max(...c, 1), n = c.reduce((a, b) => a + b, 0);
+    return cardTag(n, `#${y}`, 'year', `${bg('y' + y)}<div class="c"><b>${y}</b><span class="n">${count(n)}</span></div>
+      <div class="tiles">${c.map((k, i) => `<div class="tile ${level(k, max)}">${bg(`m${y}-${i + 1}`)}<span>${MONTHS[i]}</span></div>`).join('')}</div>`);
+  }
+  function viewYears() {
+    const i = years.indexOf(yearNow);
+    return `<div class="bar" style="justify-content:center">${chips()}</div>
+      <section class="hero"><h1>${esc(CFG.title)}</h1><p>${esc(CFG.subtitle)}</p></section>
+      <section class="deck"><img class="mascot" src="assets/mascot.png" alt=""><div class="deck-in">${yearCard(yearNow)}</div></section>
+      ${years.length < 2 ? '' : `<div class="picker" role="group" aria-label="اختر السنة"><button type="button" class="arrow" data-year="${years[i - 1] || ''}" ${i > 0 ? '' : 'disabled'} aria-label="السنة الأحدث">›</button>
+      ${years.map((y) => `<button type="button" data-year="${y}" aria-pressed="${y === yearNow}">${y}</button>`).join('')}
+      <button type="button" class="arrow" data-year="${years[i + 1] || ''}" ${i < years.length - 1 ? '' : 'disabled'} aria-label="السنة الأقدم">‹</button></div>`}`;
+  }
+  function viewMonths(y) {
+    const max = Math.max(1, ...range(1, 12).flatMap((m) => range(1, 4).map((w) => weekPosts(y, m, w).length)));
+    const total = range(1, 12).reduce((a, m) => a + monthPosts(y, m).length, 0);
+    return bar([[y]]) + head('y' + y, '', y, count(total)) + `<div class="months">${range(1, 12).map((m) => {
+      const n = monthPosts(y, m).length;
+      return cardTag(n, `#${y}-${m}`, 'month', `${bg(`m${y}-${m}`)}<div class="c"><strong>${MONTHS[m - 1]}</strong><small>${count(n)}</small></div>
+        <div class="strips">${range(1, 4).map((w) => { const k = weekPosts(y, m, w).length; return `<div class="strip ${level(k, max)}">${bg(`w${y}-${m}-${w}`)}<span>أسبوع ${w}</span><span>${k || ''}</span></div>`; }).join('')}</div>`);
+    }).join('')}</div>`;
+  }
+  const span = (y, m, w) => { const d = weekDays(y, m, w); return `${d[0]}–${d[d.length - 1]} ${MONTHS[m - 1]}`; };
+  function viewWeeks(y, m) {
+    return bar([[y, `#${y}`], [MONTHS[m - 1]]]) + head(`m${y}-${m}`, 'light', `${MONTHS[m - 1]} ${y}`, count(monthPosts(y, m).length)) +
+      `<div class="weeks">${range(1, 4).map((w) => {
+        const n = weekPosts(y, m, w).length;
+        return cardTag(n, `#${y}-${m}-${w}`, 'week', `${bg(`w${y}-${m}-${w}`)}<div class="c"><strong>الأسبوع ${w}</strong><small>${span(y, m, w)} · ${count(n)}</small></div>
+          <div class="dots">${weekDays(y, m, w).map((d) => `<div class="dot ${level(dayPosts(y, m, d).length, 2)}">${bg(`d${y}-${m}-${d}`)}<b>${d}</b><span>${weekday(y, m, d)}</span></div>`).join('')}</div>`);
+      }).join('')}</div>`;
+  }
+  function viewDays(y, m, w) {
+    const days = weekDays(y, m, w), busy = days.filter((d) => dayPosts(y, m, d).length), idle = days.filter((d) => !dayPosts(y, m, d).length);
+    return bar([[y, `#${y}`], [MONTHS[m - 1], `#${y}-${m}`], [`الأسبوع ${w}`]]) + head(`w${y}-${m}-${w}`, 'pink', `الأسبوع ${w} من ${MONTHS[m - 1]} ${y}`, `${span(y, m, w)} · ${count(weekPosts(y, m, w).length)}`) +
+      (busy.length ? `<div class="days">${busy.map((d) => {
+        const p = dayPosts(y, m, d), top = p.find((x) => x.images.length) || p[0];
+        return cardTag(1, `#${y}-${m}-${w}-${d}`, 'day', `${bg(`d${y}-${m}-${d}`)}<div class="c"><b>${d}</b><span>${weekday(y, m, d)}</span></div>
+          <div class="pics"><div class="pic">${bg('p' + top.id)}${icon(top)}${img(top.images[0])}${top.clip ? '<span class="go"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z"/></svg></span>' : ''}</div></div>
+          <small dir="${dir(top.title)}">${esc(top.title)}</small>${p.length > 1 ? `<span class="tag">${count(p.length)}</span>` : ''}`);
+      }).join('')}</div>` : '<p class="empty">لا منشورات في هذا الأسبوع.</p>') +
+      (busy.length && idle.length ? `<p class="rest">بدون منشورات: ${idle.map((d) => `${weekday(y, m, d)} ${d}`).join('، ')}</p>` : '');
+  }
+  function postCard(p, hit) {
+    const s = [[p.likes, 'إعجاب'], [p.comments, 'تعليق'], [p.shares, 'مشاركة']].filter((x) => x[0]);
+    const play = p.clip && (p.clip.src || p.clip.page);
+    const len = p.clip && p.clip.sec ? `${Math.floor(p.clip.sec / 60)}:${two(p.clip.sec % 60)}` : '';
+    const main = play ? `<button type="button" class="pic play" data-play="${esc(p.id)}" aria-label="شغّل الفيديو">${bg('p' + p.id)}${icon(p)}${img(p.images[0])}<span class="go"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z"/></svg>${len}</span></button>` : p.images[0] ? `<button type="button" class="pic" data-zoom="${esc(p.images[0])}" aria-label="تكبير الصورة">${bg('p' + p.id)}${icon(p)}${img(p.images[0])}</button>` : `<div class="pic">${bg('p' + p.id)}${icon(p)}</div>`;
+    return `<article class="card post ${hit ? 'hit' : ''}" id="post-${esc(p.id)}"><i class="bg"></i><div>${main}${p.images.length > 1 ? `<div class="thumbs">${p.images.slice(1).map((u) => `<button type="button" class="pic" data-zoom="${esc(u)}" aria-label="تكبير الصورة"><i class="bg"></i>${img(u)}</button>`).join('')}</div>` : ''}</div>
+      <div class="body"><span class="tag">${esc(catOf(p.cat).label)}${p.video ? ' · فيديو' : ''}</span>
+      <p class="text cut" dir="${dir(p.text)}">${esc(p.text || 'منشور بدون نص')}</p><button type="button" class="more" hidden>اقرأ المزيد</button>
+      ${s.length ? `<div class="stats">${s.map((x) => `<span>${x[0]} ${x[1]}</span>`).join('')}</div>` : ''}
+      ${p.url ? `<a class="btn" href="${esc(p.url)}" target="_blank" rel="noopener">المنشور الأصلي على فيسبوك</a>` : ''}</div></article>`;
+  }
+  function viewDay(y, m, w, d, hit) {
+    const p = dayPosts(y, m, d);
+    return bar([[y, `#${y}`], [MONTHS[m - 1], `#${y}-${m}`], [`الأسبوع ${w}`, `#${y}-${m}-${w}`], [`${weekday(y, m, d)} ${d}`]]) + head(`d${y}-${m}-${d}`, 'light', `${weekday(y, m, d)} ${d} ${MONTHS[m - 1]} ${y}`, count(p.length)) +
+      (p.length ? `<div class="posts">${p.map((x) => postCard(x, x.id === hit)).join('')}</div>` : '<p class="empty">لا منشورات في هذا اليوم.</p>');
+  }
+  function viewSearch(q) {
+    const words = A.plain(q).split(/\s+/).filter(Boolean);
+    const r = shown.filter((p) => words.every((w) => p.find.includes(w))).reverse();
+    return `<div class="bar"><h1 style="font-size:28px">نتائج «${esc(q)}» · ${count(r.length)}</h1>${chips()}</div>` +
+      (r.length ? `<div class="results">${r.slice(0, limit).map((p) => `<a class="card res" href="${dayHref(p)}-${esc(p.id)}">${bg('p' + p.id)}<div class="pic"><i class="bg"></i>${icon(p)}${img(p.images[0])}</div><strong dir="${dir(p.title)}">${esc(p.title)}</strong><span>${longDate(p)}</span></a>`).join('')}</div>
+      ${r.length > limit ? '<div class="center"><button type="button" class="btn" data-more>عرض المزيد</button></div>' : ''}` : '<p class="empty">لا نتائج. جرّب كلمة أقصر أو غيّر التصنيف.</p>');
+  }
+
+  /* ---------- الرسم والحركة ----------
+     كل بطاقة لها اسم (data-k). عند الانتقال، البطاقة التي كانت صغيرة داخل بطاقة أكبر
+     تطير من مكانها القديم وتكبر إلى مكانها الجديد، وبالعكس عند الرجوع. */
+  function route() {
+    const [y, m, w, d, ...rest] = location.hash.slice(1).split('-'), id = rest.join('-');
+    const n = [y, m, w, d].map(Number);
+    if (!years.includes(n[0])) return { html: viewYears, lv: 0 };
+    yearNow = n[0];
+    if (!(n[1] >= 1 && n[1] <= 12)) return { html: () => viewMonths(n[0]), lv: 1 };
+    if (!(n[2] >= 1 && n[2] <= 4)) return { html: () => viewWeeks(n[0], n[1]), lv: 2 };
+    if (!weekDays(n[0], n[1], n[2]).includes(n[3])) return { html: () => viewDays(n[0], n[1], n[2]), lv: 3 };
+    return { html: () => viewDay(n[0], n[1], n[2], n[3], id), lv: 4, id };
+  }
+  // الفيديو المحفوظ يعمل من الموقع، وإلا فمشغّل فيسبوك
+  function fbPlayer(p) {
+    const f = document.createElement('iframe'), tall = p.clip.h > p.clip.w;
+    f.src = 'https://www.facebook.com/plugins/video.php?show_text=false&autoplay=true&href=' + encodeURIComponent(p.clip.page);
+    f.className = 'player'; f.title = 'فيديو على فيسبوك'; f.allowFullscreen = true; f.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
+    f.style.aspectRatio = p.clip.w && p.clip.h ? `${p.clip.w} / ${p.clip.h}` : '16 / 9'; if (tall) f.classList.add('tall');
+    return f;
+  }
+  function playClip(b) {
+    const p = all.find((x) => x.id === b.dataset.play); if (!p) return;
+    if (!p.clip.src) return b.replaceWith(fbPlayer(p));
+    const v = document.createElement('video');
+    v.className = 'player'; v.controls = true; v.playsInline = true; v.autoplay = true; if (p.images[0]) v.poster = p.images[0];
+    if (p.clip.h > p.clip.w) v.classList.add('tall');
+    v.addEventListener('error', () => { if (p.clip.page) v.replaceWith(fbPlayer(p)); }, { once: true });
+    v.src = p.clip.src; b.replaceWith(v); v.focus(); v.play().catch(() => {});
+  }
+  let running = [];
+  function render(opts = {}) {
+    const old = new Map();
+    app.querySelectorAll('[data-k]').forEach((e) => { const s = getComputedStyle(e); old.set(e.dataset.k, { r: e.getBoundingClientRect(), b: s.backgroundColor, o: s.borderRadius }); });
+    running.forEach((a) => a.cancel()); running = [];
+    const q = qBox.value.trim(), v = q ? { html: () => viewSearch(q), lv: 5 } : route();
+    app.innerHTML = v.html();
+    if (!opts.stay) window.scrollTo(0, 0);
+    app.querySelectorAll('.text').forEach((t) => { if (t.scrollHeight > t.clientHeight + 4) t.nextElementSibling.hidden = false; else t.classList.remove('cut'); });
+    if (v.id) { const t = document.getElementById('post-' + v.id); if (t) t.scrollIntoView({ block: 'center' }); }
+    if (reduce.matches || opts.still) return;
+    if (opts.slide) {
+      running.push(app.querySelector('.deck-in').animate([{ transform: `translateX(${opts.slide * 70}%) rotateY(${opts.slide * 35}deg) rotate(${opts.slide * 8}deg)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 480, easing: 'cubic-bezier(.3,1.25,.5,1)' }));
+      return;
+    }
+    let i = 0;
+    const items = [...app.querySelectorAll('[data-k]')].map((e) => ({ e, n: e.getBoundingClientRect(), o: old.get(e.dataset.k), s: getComputedStyle(e).backgroundColor, rad: getComputedStyle(e).borderRadius }));
+    const moved = items.some((x) => x.o);
+    items.forEach(({ e, n, o, s, rad }) => {
+      if (n.top > innerHeight + 200 && !(o && o.r.top < innerHeight)) return;
+      const delay = Math.min(i++, 24) * 14;
+      if (o && n.width) {
+        running.push(e.animate([
+          { inset: 'auto', left: o.r.left - n.left + 'px', top: o.r.top - n.top + 'px', width: o.r.width + 'px', height: o.r.height + 'px', backgroundColor: o.b, borderRadius: o.o },
+          { inset: 'auto', left: '0px', top: '0px', width: n.width + 'px', height: n.height + 'px', backgroundColor: s, borderRadius: rad }
+        ], { duration: 560, delay, easing: 'cubic-bezier(.3,1.12,.4,1)', fill: 'backwards' }));
+      } else running.push(e.animate([{ transform: 'scale(.6)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 340, delay: (moved ? 260 : 0) + delay, easing: 'cubic-bezier(.34,1.4,.64,1)', fill: 'backwards' }));
+    });
+    app.querySelectorAll('.card > .c, .tile > span, .strip > span, .dot > b, .dot > span, .pic > img, .pic > svg, .day > small, .day > .tag, .body, .thumbs, .res > strong, .res > span').forEach((e, k) => {
+      running.push(e.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 260, delay: (moved ? 200 : 120) + Math.min(k, 40) * 8, easing: 'ease-out', fill: 'backwards' }));
+    });
+  }
+
+  /* ---------- الأحداث ---------- */
+  function goYear(y) {
+    if (!years.includes(y) || y === yearNow) return;
+    const dir = y < yearNow ? -1 : 1; yearNow = y; render({ slide: dir, stay: true });
+    const b = app.querySelector(`.picker [data-year="${y}"]:not(.arrow)`); if (b) b.focus({ preventScroll: true });
+  }
+  addEventListener('hashchange', () => { qBox.value = ''; render(); app.focus({ preventScroll: true }); });
+  let timer;
+  qBox.addEventListener('input', () => { clearTimeout(timer); limit = 24; timer = setTimeout(() => render({ still: true }), 160); });
+  app.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) { const a = e.target.closest('a[href^="#"]'); if (a && a.getAttribute('href') === location.hash) { qBox.value = ''; render(); } return; }
+    if (b.dataset.cat) { cat = b.dataset.cat; index(); render({ stay: true }); const f = app.querySelector(`[data-cat="${cat}"]`); if (f) f.focus({ preventScroll: true }); }
+    else if (b.dataset.year) goYear(+b.dataset.year);
+    else if (b.dataset.play) playClip(b);
+    else if (b.dataset.zoom) { viewer.querySelector('img').src = b.dataset.zoom; viewer.showModal(); }
+    else if (b.classList.contains('more')) { b.previousElementSibling.classList.remove('cut'); b.remove(); }
+    else if ('more' in b.dataset) { limit += 24; render({ still: true, stay: true }); }
+  });
+  $('.logo').addEventListener('click', () => { if (qBox.value && /^#?(home)?$/.test(location.hash)) { qBox.value = ''; render(); } });
+  viewer.addEventListener('click', (e) => { if (e.target.tagName !== 'IMG') viewer.close(); });
+  app.addEventListener('error', (e) => { if (e.target.tagName === 'IMG') e.target.remove(); }, true); // صورة مفقودة: تظهر أيقونة التصنيف
+  let x0 = null;
+  app.addEventListener('touchstart', (e) => { x0 = e.target.closest('.deck') ? e.touches[0].clientX : null; }, { passive: true });
+  app.addEventListener('touchend', (e) => {
+    if (x0 === null) return;
+    const dx = e.changedTouches[0].clientX - x0, i = years.indexOf(yearNow); x0 = null;
+    if (Math.abs(dx) > 60) goYear(years[i + (dx > 0 ? 1 : -1)]);
+  }, { passive: true });
+  addEventListener('keydown', (e) => {
+    if (!app.querySelector('.deck') || e.target === qBox || viewer.open) return;
+    const i = years.indexOf(yearNow);
+    if (e.key === 'ArrowLeft') goYear(years[i + 1]); else if (e.key === 'ArrowRight') goYear(years[i - 1]);
+  });
+
+  /* ---------- البيانات ---------- */
+  function start(posts) {
+    const hide = new Set(CFG.hidden.map(String));
+    all = posts.filter((p) => !hide.has(p.id)).map((p) => {
+      const c = A.categoryOf(p.text, CFG), [y, m] = p.date.split('-').map(Number);
+      return { ...p, cat: c, title: A.titleOf(p.text) || (p.video ? 'فيديو' : p.images.length ? 'صورة' : 'منشور'), find: A.plain(`${p.text} ${catOf(c).label} ${MONTHS[m - 1]} ${y}`) };
+    });
+    cat = 'all'; index(); yearNow = years[0]; render();
+  }
+  function notice(text, opt = {}) {
+    const n = $('#notice'); n.hidden = false;
+    n.innerHTML = `<div class="wrap"><span ${opt.err ? 'role="alert"' : ''}>${esc(text)}</span><span class="acts">${opt.posts ? '<button type="button">نزّل الملف للرفع</button>' : ''}<label>افتح ملف Apify<input type="file" accept=".json,application/json"></label></span></div>`;
+    if (opt.posts) n.querySelector('button').addEventListener('click', () => {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(opt.posts)], { type: 'application/json' }));
+      a.download = `posts-${opt.posts[opt.posts.length - 1].date}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    });
+    n.querySelector('input').addEventListener('change', async (e) => {
+      const f = e.target.files[0]; if (!f) return;
+      try {
+        const posts = A.normalize(JSON.parse((await f.text()).replace(/^\uFEFF/, '')), CFG);
+        if (!posts.length) throw 0;
+        if (location.hash) history.replaceState(null, '', '#home');
+        start(posts); notice(`معاينة ${count(posts.length)}، من ${longDate(posts[0])} إلى ${longDate(posts[posts.length - 1])}. الملف للرفع بدون أسماء المعلّقين.`, { posts });
+      } catch { notice('لم نجد منشورات في هذا الملف. صدّره من Apify بصيغة JSON وجرّب مرة أخرى.', { err: true }); }
+    });
+  }
+  async function getJson(u) { try { const r = await fetch(u, { cache: 'no-cache' }); return r.ok ? await r.json() : null; } catch { return null; } }
+  (async function () {
+    $('#foot').textContent = CFG.footer;
+    if (location.protocol !== 'file:') {
+      const ready = await getJson('data/archive.json');
+      if (Array.isArray(ready) && ready.length) return start(ready);
+      const raw = await getJson('data/raw/posts.json');
+      const posts = raw ? A.normalize(raw, CFG) : [];
+      if (posts.length) return start(posts);
+    }
+    await new Promise((ok) => { const t = document.createElement('script'); t.src = 'assets/preview.js'; t.onload = t.onerror = ok; document.head.append(t); });
+    notice('معاينة قبل النشر.'); start(A.normalize(globalThis.PREVIEW, CFG));
+  })();
+})();
