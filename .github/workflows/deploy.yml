@@ -1,0 +1,52 @@
+name: تحديث الأرشيف ونشره
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: تحويل البيانات وحفظ الصور
+        run: |
+          npm install --no-save --no-package-lock sharp || echo "بدون sharp"
+          node tools/build.js images
+      - name: حفظ الصور في المستودع
+        run: |
+          git config user.name "archive-bot"
+          git config user.email "archive-bot@users.noreply.github.com"
+          git config http.postBuffer 524288000
+          git add data
+          git diff --cached --quiet || (git commit -q -m "تحديث الأرشيف: الصور" && git pull -q --rebase && git push -q)
+      - name: حفظ الفيديوهات
+        run: |
+          command -v ffmpeg || (sudo apt-get update -q && sudo apt-get install -y -q ffmpeg) || echo "بدون ffmpeg"
+          node tools/build.js videos
+      - name: حفظ الفيديوهات في المستودع
+        run: |
+          git add data
+          git diff --cached --quiet || (git commit -q -m "تحديث الأرشيف: الفيديوهات" && git pull -q --rebase && git push -q)
+      - name: تجهيز ملفات الموقع
+        run: |
+          mkdir _site
+          cp -r index.html config.js assets data _site/
+          rm -rf _site/data/raw
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+      - id: deploy
+        uses: actions/deploy-pages@v5
+ 
