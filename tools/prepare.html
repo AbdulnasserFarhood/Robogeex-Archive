@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>تجهيز ملف Apify</title>
+<style>body{max-width:560px;margin:60px auto;padding:0 20px;font:17px/1.8 system-ui,sans-serif;color:#333}button{min-height:48px;padding:0 20px;border:0;border-radius:12px;background:#c53c2f;color:#fff;font:700 16px system-ui}input{font-size:16px}</style></head>
+<body>
+<h1>تجهيز ملف Apify</h1>
+<p>افتح هذه الصفحة على جهازك واختر ملف JSON من Apify. تنزّل نسخة بدون أسماء المعلّقين، وهي التي ترفعها إلى <b>data/raw</b>. هذه الصفحة لا تُنشر مع الموقع.</p>
+<p><label>ملف Apify: <input type="file" accept=".json,application/json"></label></p>
+<p id="out" role="status"></p>
+<script src="../config.js"></script><script src="../assets/normalize.js"></script>
+<script>
+document.querySelector('input').addEventListener('change', async (e) => {
+  const out = document.getElementById('out'), f = e.target.files[0]; if (!f) return;
+  try {
+    const posts = Archive.normalize(JSON.parse((await f.text()).replace(/^\uFEFF/, '')), CONFIG);
+    if (!posts.length) throw 0;
+    const last = posts[posts.length - 1].date;
+    out.textContent = posts.length + ' منشور، من ' + posts[0].date + ' إلى ' + last + '. ';
+    const b = document.createElement('button'); b.textContent = 'نزّل الملف للرفع';
+    b.onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(posts)], { type: 'application/json' })); a.download = 'posts-' + last + '.json'; a.click(); };
+    out.append(b);
+  } catch { out.textContent = 'لم نجد منشورات في هذا الملف. صدّره من Apify بصيغة JSON وجرّب مرة أخرى.'; }
+});
+</script>
+</body></html>
