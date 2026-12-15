@@ -15,6 +15,7 @@
     star: 'M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z',
     book: 'M12 6v14 M12 6C10 4.5 7 4 3 4v14c4 0 7 .5 9 2 2-1.5 5-2 9-2V4c-4 0-7 .5-9 2',
     bulb: 'M9 18h6 M10 21h4 M8.5 14.5A6 6 0 1 1 15.5 14.5c-.6.6-.8 1.5-.8 2.5H9.3c0-1-.2-1.9-.8-2.5z',
+    all: 'M4 4h7v7H4z M13 4h7v7h-7z M4 13h7v7H4z M13 13h7v7h-7z',
     note: 'M5 4h14v16H5z M9 9h6 M9 13h6'
   };
   const CATS = CFG.categories.concat([{ id: 'other', label: CFG.otherLabel, icon: 'note' }]);
@@ -54,24 +55,27 @@
   /* ---------- الشاشات ---------- */
   const chips = () => {
     const have = CATS.filter((c) => all.some((p) => p.cat === c.id));
-    return have.length < 2 ? '' : `<div class="chips" role="group" aria-label="التصنيف">${[{ id: 'all', label: 'الكل' }, ...have].map((c) => `<button type="button" data-cat="${esc(c.id)}" aria-pressed="${cat === c.id}">${esc(c.label)}</button>`).join('')}</div>`;
+    return have.length < 2 ? '' : `<label class="pick"><span>الموضوع</span><select data-catpick>${[{ id: 'all', label: 'كل المنشورات' }, ...have].map((c) => `<option value="${esc(c.id)}" ${cat === c.id ? 'selected' : ''}>${esc(c.label)}</option>`).join('')}</select></label>`;
   };
   const bar = (parts) => `<div class="bar"><nav class="crumbs" aria-label="مسار التصفح">${[['كل السنوات', '#home'], ...parts].map(([t, h], i, a) => i === a.length - 1 ? `<span aria-current="page">${t}</span>` : `<a href="${h}">${t}</a>`).join('')}</nav>${chips()}</div>`;
   const head = (key, cls, title, sub) => `<div class="card head ${cls}">${bg(key)}<div class="c"><h1>${title}</h1><span>${sub}</span></div></div>`;
 
+  const OPEN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>';
   function yearCard(y) {
     const c = range(1, 12).map((m) => monthPosts(y, m).length), max = Math.max(...c, 1), n = c.reduce((a, b) => a + b, 0);
-    return cardTag(n, `#${y}`, 'year', `${bg('y' + y)}<div class="c"><b>${y}</b><span class="n">${count(n)}</span></div>
-      <div class="tiles">${c.map((k, i) => `<div class="tile ${level(k, max)}">${bg(`m${y}-${i + 1}`)}<span>${MONTHS[i]}</span></div>`).join('')}</div>`);
+    return cardTag(n, `#${y}`, 'year', `${bg('y' + y)}<div class="c"><b>${y}</b><span class="n">${count(n)}</span>${n ? `<span class="open">افتح السنة${OPEN}</span>` : ''}</div>
+      <div class="tiles">${c.map((k, i) => `<div class="tile ${level(k, max)}">${bg(`m${y}-${i + 1}`)}<span>${MONTHS[i]}</span><span class="k">${k || '–'}</span></div>`).join('')}</div>`);
   }
+  // الصفحة الرئيسية: كل الأقسام على نفس الحافتين
   function viewYears() {
-    const i = years.indexOf(yearNow);
-    return `<div class="bar" style="justify-content:center">${chips()}</div>
-      <section class="hero"><h1>${esc(CFG.title)}</h1><p>${esc(CFG.subtitle)}</p></section>
-      <section class="deck"><img class="mascot" src="assets/mascot.png" alt=""><div class="deck-in">${yearCard(yearNow)}</div></section>
-      ${years.length < 2 ? '' : `<div class="picker" role="group" aria-label="اختر السنة"><button type="button" class="arrow" data-year="${years[i - 1] || ''}" ${i > 0 ? '' : 'disabled'} aria-label="السنة الأحدث">›</button>
-      ${years.map((y) => `<button type="button" data-year="${y}" aria-pressed="${y === yearNow}">${y}</button>`).join('')}
-      <button type="button" class="arrow" data-year="${years[i + 1] || ''}" ${i < years.length - 1 ? '' : 'disabled'} aria-label="السنة الأقدم">‹</button></div>`}`;
+    const have = CATS.filter((c) => all.some((p) => p.cat === c.id));
+    const cats = [{ id: 'all', label: 'كل المنشورات', icon: 'all', n: all.length }, ...have.map((c) => ({ ...c, n: all.filter((p) => p.cat === c.id).length }))];
+    return `<section class="hero"><div><h1 dir="auto">${esc(CFG.title)}</h1><p>${esc(CFG.subtitle)}</p></div><img class="mascot" src="assets/mascot.png" alt=""></section>
+      <section class="deck">
+        <div class="picker" role="group" aria-label="اختر السنة" style="--n:${years.length}">${years.map((y) => `<button type="button" data-year="${y}" aria-pressed="${y === yearNow}">${y}</button>`).join('')}</div>
+        ${yearCard(yearNow)}
+      </section>
+      ${have.length < 2 ? '' : `<section class="cats"><h2>تصفّح حسب الموضوع</h2><div class="cat-grid" role="group" aria-label="التصنيف">${cats.map((c) => `<button type="button" data-cat="${esc(c.id)}" aria-pressed="${cat === c.id}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[c.icon] || ICONS.note}"/></svg><span>${esc(c.label)}</span><b>${c.n}</b></button>`).join('')}</div></section>`}`;
   }
   function viewMonths(y) {
     const max = Math.max(1, ...range(1, 12).flatMap((m) => range(1, 4).map((w) => weekPosts(y, m, w).length)));
@@ -169,7 +173,7 @@
     if (v.id) { const t = document.getElementById('post-' + v.id); if (t) t.scrollIntoView({ block: 'center' }); }
     if (reduce.matches || opts.still) return;
     if (opts.slide) {
-      running.push(app.querySelector('.deck-in').animate([{ transform: `translateX(${opts.slide * 70}%) rotateY(${opts.slide * 35}deg) rotate(${opts.slide * 8}deg)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 480, easing: 'cubic-bezier(.3,1.25,.5,1)' }));
+      app.querySelectorAll('.year .c > *, .year .tile').forEach((e, k) => running.push(e.animate([{ transform: `translateX(${opts.slide * 48}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 380, delay: k * 18, easing: 'cubic-bezier(.3,1.25,.5,1)', fill: 'backwards' })));
       return;
     }
     let i = 0;
@@ -246,9 +250,13 @@
   function goYear(y) {
     if (!years.includes(y) || y === yearNow) return;
     const dir = y < yearNow ? -1 : 1; yearNow = y; render({ slide: dir, stay: true });
-    const b = app.querySelector(`.picker [data-year="${y}"]:not(.arrow)`); if (b) b.focus({ preventScroll: true });
+    const b = app.querySelector(`.picker [data-year="${y}"]`); if (b) b.focus({ preventScroll: true });
   }
   addEventListener('hashchange', () => { qBox.value = ''; render(); app.focus({ preventScroll: true }); });
+  app.addEventListener('change', (e) => {
+    if (!('catpick' in e.target.dataset)) return;
+    cat = e.target.value; index(); render({ stay: true }); const f = app.querySelector('[data-catpick]'); if (f) f.focus({ preventScroll: true });
+  });
   let timer;
   qBox.addEventListener('input', () => { clearTimeout(timer); limit = 24; timer = setTimeout(() => render({ still: true }), 160); });
   app.addEventListener('click', (e) => {
@@ -277,6 +285,19 @@
     if (e.key === 'ArrowLeft') goYear(years[i + 1]); else if (e.key === 'ArrowRight') goYear(years[i - 1]);
   });
 
+  /* ---------- الوضع الفاتح والداكن ---------- */
+  const doc = document.documentElement, themeBtn = $('#theme');
+  function setTheme(t) { doc.dataset.theme = t; themeBtn.setAttribute('aria-label', t === 'dark' ? 'الوضع الفاتح' : 'الوضع الداكن'); themeBtn.title = themeBtn.getAttribute('aria-label'); }
+  setTheme(doc.dataset.theme === 'dark' ? 'dark' : 'light');
+  themeBtn.addEventListener('click', () => {
+    const t = doc.dataset.theme === 'dark' ? 'light' : 'dark';
+    try { localStorage.setItem('theme', t); } catch { /* يبقى الاختيار حتى إغلاق الصفحة */ }
+    if (!document.startViewTransition || reduce.matches) return setTheme(t);
+    const r = themeBtn.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, far = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+    document.startViewTransition(() => setTheme(t)).ready.then(() => doc.animate({ clipPath: [`circle(0 at ${x}px ${y}px)`, `circle(${far}px at ${x}px ${y}px)`] }, { duration: 480, easing: 'ease-in-out', pseudoElement: '::view-transition-new(root)' })).catch(() => {});
+  });
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', (e) => { let saved = null; try { saved = localStorage.getItem('theme'); } catch { /* لا شيء محفوظ */ } if (!saved) setTheme(e.matches ? 'dark' : 'light'); });
+
   /* ---------- البيانات ---------- */
   function start(posts) {
     const hide = new Set(CFG.hidden.map(String));
@@ -285,24 +306,6 @@
       return { ...p, cat: c, title: A.titleOf(p.text) || (p.video ? 'فيديو' : p.images.length ? 'صورة' : 'منشور'), find: A.plain(`${p.text} ${catOf(c).label} ${MONTHS[m - 1]} ${y}`) };
     });
     cat = 'all'; index(); yearNow = years[0]; render();
-  }
-  function notice(text, opt = {}) {
-    const n = $('#notice'); n.hidden = false;
-    n.innerHTML = `<div class="wrap"><span ${opt.err ? 'role="alert"' : ''}>${esc(text)}</span><span class="acts">${opt.posts ? '<button type="button">نزّل الملف للرفع</button>' : ''}<label>افتح ملف Apify<input type="file" accept=".json,application/json"></label></span></div>`;
-    if (opt.posts) n.querySelector('button').addEventListener('click', () => {
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob([JSON.stringify(opt.posts)], { type: 'application/json' }));
-      a.download = `posts-${opt.posts[opt.posts.length - 1].date}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-    });
-    n.querySelector('input').addEventListener('change', async (e) => {
-      const f = e.target.files[0]; if (!f) return;
-      try {
-        const posts = A.normalize(JSON.parse((await f.text()).replace(/^\uFEFF/, '')), CFG);
-        if (!posts.length) throw 0;
-        if (location.hash) history.replaceState(null, '', '#home');
-        start(posts); notice(`معاينة ${count(posts.length)}، من ${longDate(posts[0])} إلى ${longDate(posts[posts.length - 1])}. الملف للرفع بدون أسماء المعلّقين.`, { posts });
-      } catch { notice('لم نجد منشورات في هذا الملف. صدّره من Apify بصيغة JSON وجرّب مرة أخرى.', { err: true }); }
-    });
   }
   async function getJson(u) { try { const r = await fetch(u, { cache: 'no-cache' }); return r.ok ? await r.json() : null; } catch { return null; } }
   (async function () {
@@ -314,6 +317,6 @@
       if (posts.length) return start(posts);
     }
     await new Promise((ok) => { const t = document.createElement('script'); t.src = 'assets/preview.js'; t.onload = t.onerror = ok; document.head.append(t); });
-    notice('معاينة قبل النشر.'); start(A.normalize(globalThis.PREVIEW, CFG));
+    start(A.normalize(globalThis.PREVIEW, CFG));
   })();
 })();
