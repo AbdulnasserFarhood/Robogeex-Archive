@@ -1,7 +1,7 @@
-@font-face { font-family: Cairo; src: url(fonts/cairo-arabic-wght-normal.woff2) format("woff2"); font-weight: 200 1000; font-display: swap;
-  unicode-range: U+0600-06FF, U+0750-077F, U+0870-088E, U+0890-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FEFC; }
-@font-face { font-family: Cairo; src: url(fonts/cairo-latin-wght-normal.woff2) format("woff2"); font-weight: 200 1000; font-display: swap; }
-
+/* خط واحد للعربي والإنجليزي. له وزن واحد، لذلك نمنع المتصفح من تغميقه صناعياً */
+@font-face { font-family: Lalezar; src: url(fonts/lalezar.woff2) format("woff2"); font-weight: 100 1000; font-display: swap;
+  size-adjust: 108%; ascent-override: 106%; descent-override: 50%; line-gap-override: 0%;
+  unicode-range: U+0000-2025, U+2027-FFFF; /* بدون علامة … لأنها تظهر في هذا الخط كنقطة واحدة */ }
 :root {
   --red-50: #fdecea; --red-100: #fbd6d1; --red: #f05d4e; --red-700: #c53c2f; --red-800: #9c2e24;
   --ink: #333333; --ink-900: #1f1f1f; --ink-600: #525252; --ink-300: #d1d1d1; --ink-200: #e7e7e7; --ink-100: #f4f4f4;
@@ -17,7 +17,7 @@
 }
 * { box-sizing: border-box; }
 html { scrollbar-gutter: stable; }
-body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; overflow-x: hidden; background: var(--page); color: var(--ink); font: 16px/1.6 Cairo, system-ui, sans-serif; }
+body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; overflow-x: hidden; background: var(--page); color: var(--ink); font: 17px/1.6 Lalezar, system-ui, sans-serif; font-synthesis: none; }
 a { color: inherit; text-decoration: none; }
 button, input { font: inherit; color: inherit; }
 button { cursor: pointer; }
@@ -80,7 +80,7 @@ a.cell:hover, a.cell:focus-visible { transform: scale(1.18); }
 .crumbs [aria-current] { color: var(--accent-2); }
 .crumbs a::after { content: "‹"; margin-inline-start: 18px; color: var(--faint); }
 .pick { display: flex; align-items: center; gap: 10px; font-size: 15px; color: var(--ink-600); }
-.pick select { min-height: 44px; padding-inline: 12px; border: 1.5px solid var(--control); border-radius: 12px; background: var(--surface); color: var(--ink); font: 700 16px Cairo, system-ui, sans-serif; cursor: pointer; }
+.pick select { min-height: 44px; padding-inline: 12px; border: 1.5px solid var(--control); border-radius: 12px; background: var(--surface); color: var(--ink); font: 17px Lalezar, system-ui, sans-serif; cursor: pointer; }
 
 /* البطاقة: .bg هي الطبقة التي تتحرك، و .c هو المحتوى فوقها */
 .card { position: relative; display: block; isolation: isolate; }
@@ -92,8 +92,11 @@ a.card:active { transform: translateY(1px); }
 /* الصفحة الرئيسية: العنوان والسنوات والبطاقة والمواضيع كلها بعرض الحاوية نفسه */
 .hero { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; }
 .hero > div { padding-block: 14px 24px; }
-.hero h1 { text-align: right; font-size: clamp(29px, 5.6vw, 68px); font-weight: 900; line-height: 1.15; letter-spacing: -.02em; }
-.hero p { margin-top: 4px; font-size: 18px; color: var(--ink-600); }
+.hero h1 { text-align: right; font-size: clamp(28px, 4.6vw, 56px); font-weight: 900; line-height: 1.15; }
+.brand h1, .brand p { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .3em; }
+.brand .ar::before { content: "- "; }
+.brand h1 .ar::before { color: var(--red); }
+.brand p { margin-top: 6px; font-size: 18px; color: var(--ink-600); }
 .mascot { flex: none; width: clamp(84px, 11vw, 132px); height: auto; margin-inline-end: 24px; margin-bottom: -14px; animation: bob 3.2s ease-in-out infinite; }
 @keyframes bob { 50% { transform: translateY(8px); } }
 .deck { position: relative; }
@@ -106,7 +109,7 @@ a.card:active { transform: translateY(1px); }
 a.card.year:hover, a.card.year:active { transform: none; }
 .year > .bg { background: var(--panel); border-radius: 0 0 24px 24px; }
 .year .c { display: grid; justify-items: start; }
-.year b { font-size: clamp(88px, 13.5vw, 172px); font-weight: 900; line-height: 1; letter-spacing: -.04em; }
+.year b { font-size: clamp(88px, 13.5vw, 172px); font-weight: 900; line-height: 1; }
 .year .n { margin-top: 6px; font-size: 20px; font-weight: 600; }
 .open { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; margin-top: 18px; padding-inline: 20px 14px; border-radius: 12px; background: #fff; color: var(--ink-900); font-weight: 800; white-space: nowrap; transition: background-color .2s; }
 .open svg { width: 20px; fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; transition: transform .2s var(--ease); }
@@ -160,7 +163,7 @@ a.month:hover > .bg { box-shadow: 0 5px 0 0 var(--edge); }
 .week.off > .bg { background: var(--off); }
 .week strong { font-size: 26px; font-weight: 800; }
 .dots { display: grid; grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: 8px; margin-top: 14px; }
-.dot { position: relative; isolation: isolate; min-height: 68px; display: grid; align-content: center; justify-items: center; font-size: 12px; line-height: 1.3; color: var(--ink-900); }
+.dot { position: relative; isolation: isolate; min-height: 68px; display: grid; align-content: center; justify-items: center; font-size: 13px; line-height: 1.3; color: var(--ink-900); }
 .dot b { font-size: 22px; font-weight: 800; }
 .dot .bg { border-radius: 12px; }
 .week .dot.l0 .bg { background: var(--surface); }
@@ -215,11 +218,11 @@ dialog .x { display: block; margin: 0 auto 10px; min-height: 44px; padding-inlin
 @media (min-width: 721px) and (max-width: 1000px) { .cat-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } .year { gap: 24px; } }
 @media (max-width: 720px) {
   .year { grid-template-columns: minmax(0, 1fr); padding: 18px; }
-  .year .c { grid-template-columns: auto 1fr; align-items: center; column-gap: 16px; } .year b { grid-row: span 2; font-size: 78px; } .year .n { align-self: end; margin: 0; font-size: 17px; }
+  .year .c { grid-template-columns: auto 1fr; align-items: center; column-gap: 16px; } .year b { grid-row: span 2; font-size: clamp(54px, 18.5vw, 78px); } .year .n { align-self: end; margin: 0; font-size: 17px; }
   .open { min-height: 44px; margin: 0; align-self: start; gap: 4px; padding-inline: 14px 8px; font-size: 15px; }
   .tiles { gap: 6px; } .tile { font-size: 12px; min-height: 66px; padding: 4px 2px; } .tile .k { font-size: 17px; }
   .picker { gap: 3px; } .picker button { min-height: 48px; border-radius: 10px 10px 0 0; }
-  .hero { gap: 12px; } .hero > div { padding-bottom: 18px; } .hero p { font-size: 16px; } .mascot { margin-inline-end: 4px; }
+  .hero { gap: 12px; } .hero > div { padding-bottom: 18px; } .brand h1, .brand p { flex-direction: column; align-items: flex-start; } .brand span { text-align: right; text-wrap: balance; } .brand .ar::before { content: none; } .brand h1 .ar { font-size: .8em; line-height: 1.35; } .brand p { font-size: 15px; line-height: 1.5; } .mascot { margin-inline-end: 4px; }
   .cat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .cat-grid button { padding-inline: 10px; gap: 8px; font-size: 14px; }
   .search { order: 3; flex-basis: 100%; }
   .month { padding: 12px; } .month strong { font-size: 18px; } .months, .days { gap: 12px; }

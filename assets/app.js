@@ -60,6 +60,8 @@
   const bar = (parts) => `<div class="bar"><nav class="crumbs" aria-label="مسار التصفح">${[['كل السنوات', '#home'], ...parts].map(([t, h], i, a) => i === a.length - 1 ? `<span aria-current="page">${t}</span>` : `<a href="${h}">${t}</a>`).join('')}</nav>${chips()}</div>`;
   const head = (key, cls, title, sub) => `<div class="card head ${cls}">${bg(key)}<div class="c"><h1>${title}</h1><span>${sub}</span></div></div>`;
 
+  // الاسم والشعار. لتغييرهما: أضف brand بنفس الشكل داخل config.js
+  const BRAND = { en: 'RoboGeex Mem', ar: 'ذاكرة روبوغيكس', taglineEn: 'Preserving the Past. Inspiring the Future.', taglineAr: 'نوثّق الماضي، ونُلهم المستقبل.', ...CFG.brand };
   const OPEN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>';
   function yearCard(y) {
     const c = range(1, 12).map((m) => monthPosts(y, m).length), max = Math.max(...c, 1), n = c.reduce((a, b) => a + b, 0);
@@ -70,7 +72,7 @@
   function viewYears() {
     const have = CATS.filter((c) => all.some((p) => p.cat === c.id));
     const cats = [{ id: 'all', label: 'كل المنشورات', icon: 'all', n: all.length }, ...have.map((c) => ({ ...c, n: all.filter((p) => p.cat === c.id).length }))];
-    return `<section class="hero"><div><h1 dir="auto">${esc(CFG.title)}</h1><p>${esc(CFG.subtitle)}</p></div><img class="mascot" src="assets/mascot.png" alt=""></section>
+    return `<section class="hero"><div class="brand"><h1><span class="en" dir="ltr">${esc(BRAND.en)}</span><span class="ar">${esc(BRAND.ar)}</span></h1><p><span class="en" dir="ltr">${esc(BRAND.taglineEn)}</span><span class="ar">${esc(BRAND.taglineAr)}</span></p></div><img class="mascot" src="assets/mascot.png" alt=""></section>
       <section class="deck">
         <div class="picker" role="group" aria-label="اختر السنة" style="--n:${years.length}">${years.map((y) => `<button type="button" data-year="${y}" aria-pressed="${y === yearNow}">${y}</button>`).join('')}</div>
         ${yearCard(yearNow)}
