@@ -231,3 +231,5 @@ dialog .x { display: block; margin: 0 auto 10px; min-height: 44px; padding-inlin
 }
 @media (prefers-reduced-motion: reduce) { .mascot { animation: none; } a.card, .theme svg { transition: none; } }
 .search input::placeholder { color: var(--faint); opacity: 1; }
+@font-face { font-family: Cairo; src: url(fonts/cairo-arabic-wght-normal.woff2) format("woff2"); font-weight: 200 1000; unicode-range: U+0600-06FF; }
+.text { font-family: Cairo, system-ui, sans-serif; }
