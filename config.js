@@ -4,7 +4,7 @@
 // ================================================
 globalThis.CONFIG = {
 
-  title: `ذاكرة روبوغيكس -RoboGeex Memory`,
+  title: `RoboGeex Archive`,
   subtitle: `ذاكرة الأكاديمية: فعالياتنا وإنجازاتنا ومشاريع طلابنا منذ 2020`,
   footer: `RoboGeex Academy`,
 
