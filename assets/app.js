@@ -39,6 +39,7 @@
   const bg = (key) => `<i class="bg" data-k="${key}"></i>`;
   const ymd = (p) => p.date.split('-').map(Number);
   const dayHref = (p) => { const [y, m, d] = ymd(p); return `#${y}-${m}-${weekOf(d)}-${d}`; };
+  const link = (p) => `${dayHref(p)}-${p.id}`;
   const longDate = (p) => { const [y, m, d] = ymd(p); return `${weekday(y, m, d)} ${d} ${MONTHS[m - 1]} ${y}`; };
   const cardTag = (n, href, cls, inner) => n ? `<a class="card ${cls}" href="${href}">${inner}</a>` : `<div class="card off ${cls}">${inner}</div>`;
   const icon = (p) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[catOf(p.cat).icon] || ICONS.note}"/></svg>`;
@@ -79,10 +80,59 @@
       </section>
       ${have.length < 2 ? '' : `<section class="cats"><h2>تصفّح حسب الموضوع</h2><div class="cat-grid" role="group" aria-label="التصنيف">${cats.map((c) => `<button type="button" data-cat="${esc(c.id)}" aria-pressed="${cat === c.id}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[c.icon] || ICONS.note}"/></svg><span>${esc(c.label)}</span><b>${c.n}</b></button>`).join('')}</div></section>`}`;
   }
+  /* ---------- إنجازاتنا (القائمة في assets/achievements.js) ---------- */
+  const TYPES = { gold: ['ذهب / مركز أول', 'trophy'], silver: ['فضة', 'trophy'], bronze: ['برونز / مركز ثالث', 'trophy'], award: ['جائزة', 'star'], record: ['رقم قياسي', 'star'], patent: ['براءة اختراع', 'bulb'], nominee: ['ترشيح', 'star'] };
+  const achievements = () => (globalThis.ACHIEVEMENTS || []).map((a) => ({ ...a, p: all.find((p) => p.id === String(a.post)) })).filter((a) => a.p).sort((a, b) => (a.p.at < b.p.at ? 1 : -1));
+  const badge = (t) => { const [label, ic] = TYPES[t] || TYPES.award; return `<span class="badge b-${TYPES[t] ? t : 'award'}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[ic]}"/></svg>${label}</span>`; };
+  const achImg = (a) => img(a.p.images[(a.photo || 1) - 1] || a.p.images[0]).replace('<img ', /^[\d% ]+$/.test(a.focus || '') ? `<img style="object-position:${a.focus}" ` : '<img ');
+  // البطاقات الكبيرة أولاً، وإذا بقيت بطاقة وحيدة في آخر السنة تأخذ العرض كله، فلا يبقى فراغ
+  const arrange = (l) => { const big = l.filter((a) => a.star), rest = l.filter((a) => !a.star); return [...big, ...rest.map((a, i) => ({ ...a, wide: rest.length % 2 === 1 && i === rest.length - 1 }))]; };
+  function viewAchievements() {
+    const list = achievements(), ys = [...new Set(list.map((a) => a.p.date.slice(0, 4)))];
+    return `<nav class="crumbs" aria-label="مسار التصفح"><a href="#home">الرئيسية</a><span aria-current="page">إنجازاتنا</span></nav>
+      <header class="ach-head"><h1>إنجازاتنا</h1><p>جوائز وميداليات وبراءات اختراع من ${ys[ys.length - 1]} إلى ${ys[0]}. كل إنجاز مربوط بالمنشور الذي يوثّقه.</p></header>
+      ${ys.map((y) => `<section class="ach-year"><h2>${y}</h2><div class="ach-list">${arrange(list.filter((a) => a.p.date.startsWith(y))).map((a) => `<a class="card ach ${a.star ? 'star' : a.wide ? 'wide' : ''}" href="${link(a.p)}">${bg('a' + a.p.id)}
+        <span class="pic"><i class="bg"></i>${icon(a.p)}${achImg(a)}</span>
+        <span class="info">${badge(a.type)}<strong dir="${dir(a.title)}">${esc(a.title)}</strong><span class="more-t">${esc(a.text)}</span><span class="when">${longDate(a.p)}</span></span></a>`).join('')}</div></section>`).join('')}`;
+  }
+  /* بطاقة الإنجازات: تطلّ من طرف الشاشة في الصفحة الرئيسية فقط، وتكبر لتصير الصفحة كلها عند الضغط */
+  const side = document.createElement('a');
+  side.className = 'side'; side.href = '#achievements'; side.hidden = true; side.setAttribute('aria-label', 'إنجازاتنا');
+  let sideTimer;
+  const tuck = () => { clearTimeout(sideTimer); side.classList.remove('peek', 'enter'); };
+  function sideCard(home) {
+    const l = home ? achievements() : [];
+    if (!l.length) { side.hidden = true; tuck(); return; }
+    if (!side.firstChild) {
+      side.innerHTML = `<span class="s-tab"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS.trophy}"/></svg><b>إنجازاتنا</b></span>
+        <span class="s-in"><span class="fan">${l.filter((a) => a.star).slice(0, 3).map((a) => `<span>${achImg(a)}</span>`).join('')}</span><strong>إنجازاتنا</strong><span>من ${l[l.length - 1].p.date.slice(0, 4)} إلى اليوم</span><span class="open">شاهدها كلها${OPEN}</span></span>`;
+      document.body.append(side);
+      // أول مرة فقط: تدخل، تعرّف عن نفسها، ثم ترجع إلى الطرف
+      if (!reduce.matches) { side.classList.add('enter'); sideTimer = setTimeout(() => { side.classList.add('peek'); sideTimer = setTimeout(tuck, 2800); }, 1500); }
+    }
+    side.hidden = false;
+  }
+  // الانتقال بين الرئيسية والإنجازات: الصفحة تفتح من مكان البطاقة، وتنغلق إليه عند الرجوع
+  function morph(opening, change) {
+    const clip = () => { const b = side.getBoundingClientRect(); return `inset(${Math.max(b.top, 0)}px ${Math.max(innerWidth - b.right, 0)}px ${Math.max(innerHeight - b.bottom, 0)}px ${Math.max(b.left, 0)}px round 0 20px 20px 0)`; };
+    const full = 'inset(0px 0px 0px 0px round 0px)', from = opening ? clip() : '';
+    doc.classList.toggle('closing', !opening);
+    const t = document.startViewTransition(change);
+    t.ready.then(() => doc.animate({ clipPath: opening ? [from, full] : [full, clip()] }, { duration: 620, easing: 'cubic-bezier(.6, 0, .15, 1)', fill: 'both', pseudoElement: `::view-transition-${opening ? 'new' : 'old'}(root)` })).catch(() => {});
+    t.finished.finally(() => doc.classList.remove('closing'));
+  }
+  // أبرز لحظات السنة: الأعلى بمجموع الإعجابات والتعليقات والمشاركات
+  const score = (p) => p.likes + p.comments + p.shares;
+  function topMoments(y) {
+    const l = shown.filter((p) => p.date.startsWith(y + '-')); if (l.length < 8) return '';
+    const won = new Map(achievements().map((a) => [a.p.id, a.title]));
+    const top = [...l].sort((a, b) => score(b) - score(a)).slice(0, 3).map((p) => ({ ...p, title: won.get(p.id) || p.title }));
+    return `<section class="tops"><h2>أبرز لحظات ${y}</h2><div>${top.map((p) => `<a class="card top-m" href="${link(p)}">${bg('p' + p.id)}<span class="pic"><i class="bg"></i>${icon(p)}${img(p.images[0])}</span><span class="info"><strong dir="${dir(p.title)}">${esc(p.title)}</strong><span class="when">${score(p)} تفاعل · ${MONTHS[ymd(p)[1] - 1]}</span></span></a>`).join('')}</div></section>`;
+  }
   function viewMonths(y) {
     const max = Math.max(1, ...range(1, 12).flatMap((m) => range(1, 4).map((w) => weekPosts(y, m, w).length)));
     const total = range(1, 12).reduce((a, m) => a + monthPosts(y, m).length, 0);
-    return bar([[y]]) + head('y' + y, '', y, count(total)) + `<div class="months">${range(1, 12).map((m) => {
+    return bar([[y]]) + head('y' + y, '', y, count(total)) + topMoments(y) + `<div class="months">${range(1, 12).map((m) => {
       const n = monthPosts(y, m).length;
       return cardTag(n, `#${y}-${m}`, 'month', `${bg(`m${y}-${m}`)}<div class="c"><strong>${MONTHS[m - 1]}</strong><small>${count(n)}</small></div>
         <div class="strips">${range(1, 4).map((w) => { const k = weekPosts(y, m, w).length; return `<div class="strip ${level(k, max)}">${bg(`w${y}-${m}-${w}`)}<span>أسبوع ${w}</span><span>${k || ''}</span></div>`; }).join('')}</div>`);
@@ -136,6 +186,7 @@
      كل بطاقة لها اسم (data-k). عند الانتقال، البطاقة التي كانت صغيرة داخل بطاقة أكبر
      تطير من مكانها القديم وتكبر إلى مكانها الجديد، وبالعكس عند الرجوع. */
   function route() {
+    if (location.hash === '#achievements' && achievements().length) return { html: viewAchievements, lv: 6 };
     const [y, m, w, d, ...rest] = location.hash.slice(1).split('-'), id = rest.join('-');
     const n = [y, m, w, d].map(Number);
     if (!years.includes(n[0])) return { html: viewYears, lv: 0 };
@@ -162,18 +213,18 @@
     v.addEventListener('error', () => { if (p.clip.page) v.replaceWith(fbPlayer(p)); }, { once: true });
     v.src = p.clip.src; b.replaceWith(v); v.focus(); v.play().catch(() => {});
   }
-  let running = [];
+  let running = [], view = -1;
   function render(opts = {}) {
     const old = new Map();
     app.querySelectorAll('[data-k]').forEach((e) => { const s = getComputedStyle(e); old.set(e.dataset.k, { r: e.getBoundingClientRect(), b: s.backgroundColor, o: s.borderRadius }); });
     running.forEach((a) => a.cancel()); running = [];
     const q = qBox.value.trim(), v = q ? { html: () => viewSearch(q), lv: 5 } : route();
-    app.innerHTML = v.html();
+    app.innerHTML = v.html(); view = v.lv; sideCard(view === 0); doc.classList.toggle('home', view === 0);
     if (!opts.still) footer();
     if (!opts.stay) window.scrollTo(0, 0);
     app.querySelectorAll('.text').forEach((t) => { if (t.scrollHeight > t.clientHeight + 4) t.nextElementSibling.hidden = false; else t.classList.remove('cut'); });
     if (v.id) { const t = document.getElementById('post-' + v.id); if (t) t.scrollIntoView({ block: 'center' }); }
-    if (reduce.matches || opts.still) return;
+    if (reduce.matches || opts.still || opts.calm) return;
     if (opts.slide) {
       app.querySelectorAll('.year .c > *, .year .tile').forEach((e, k) => running.push(e.animate([{ transform: `translateX(${opts.slide * 48}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 380, delay: k * 18, easing: 'cubic-bezier(.3,1.25,.5,1)', fill: 'backwards' })));
       return;
@@ -191,7 +242,7 @@
         ], { duration: 560, delay, easing: 'cubic-bezier(.3,1.12,.4,1)', fill: 'backwards' }));
       } else running.push(e.animate([{ transform: 'scale(.6)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 340, delay: (moved ? 260 : 0) + delay, easing: 'cubic-bezier(.34,1.4,.64,1)', fill: 'backwards' }));
     });
-    app.querySelectorAll('.card > .c, .tile > span, .strip > span, .dot > b, .dot > span, .pic > img, .pic > svg, .day > small, .day > .tag, .body, .thumbs, .res > strong, .res > span').forEach((e, k) => {
+    app.querySelectorAll('.card > .c, .tile > span, .strip > span, .dot > b, .dot > span, .pic > img, .pic > svg, .day > small, .day > .tag, .body, .thumbs, .res > strong, .res > span, .card > .info, .shots').forEach((e, k) => {
       running.push(e.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 260, delay: (moved ? 200 : 120) + Math.min(k, 40) * 8, easing: 'ease-out', fill: 'backwards' }));
     });
   }
@@ -203,7 +254,6 @@
     address: 'شتورا، الطريق العام، خلف مختبر HDC',
     links: [['واتساب', 'https://wa.me/96171171119', '+961 71 171 119'], ['البريد', 'mailto:info@robogeex.com', 'info@robogeex.com'], ['الموقع', 'https://www.robogeex.com', 'robogeex.com'], ['فيسبوك', 'https://www.facebook.com/robogeexacademy', 'robogeexacademy']]
   };
-  const link = (p) => `${dayHref(p)}-${p.id}`;
   function memories() {
     const now = new Date(), m = now.getMonth() + 1, w = weekOf(now.getDate()), best = (l) => [...l].sort((a, b) => (b.images.length > 0) - (a.images.length > 0) || b.likes - a.likes)[0];
     const past = years.filter((y) => y < now.getFullYear());
@@ -254,7 +304,11 @@
     const dir = y < yearNow ? -1 : 1; yearNow = y; render({ slide: dir, stay: true });
     const b = app.querySelector(`.picker [data-year="${y}"]`); if (b) b.focus({ preventScroll: true });
   }
-  addEventListener('hashchange', () => { qBox.value = ''; render(); app.focus({ preventScroll: true }); });
+  addEventListener('hashchange', () => {
+    const go = (o) => { qBox.value = ''; render(o); app.focus({ preventScroll: true }); };
+    const to = route().lv, between = (view === 0 && to === 6) || (view === 6 && to === 0);
+    if (between && document.startViewTransition && !reduce.matches) morph(to === 6, () => go({ calm: true })); else go();
+  });
   app.addEventListener('change', (e) => {
     if (!('catpick' in e.target.dataset)) return;
     cat = e.target.value; index(); render({ stay: true }); const f = app.querySelector('[data-catpick]'); if (f) f.focus({ preventScroll: true });
@@ -274,6 +328,8 @@
   $('.logo').addEventListener('click', () => { if (qBox.value && /^#?(home)?$/.test(location.hash)) { qBox.value = ''; render(); } });
   viewer.addEventListener('click', (e) => { if (e.target.tagName !== 'IMG') viewer.close(); });
   app.addEventListener('error', (e) => { if (e.target.tagName === 'IMG') e.target.remove(); }, true); // صورة مفقودة: تظهر أيقونة التصنيف
+  // البوسترات الطولية تظهر كاملة بدل أن تُقص
+  app.addEventListener('load', (e) => { const t = e.target; if (t.tagName === 'IMG' && t.closest('.ach') && t.naturalHeight > t.naturalWidth * 1.05) t.classList.add('whole'); }, true);
   let x0 = null;
   app.addEventListener('touchstart', (e) => { x0 = e.target.closest('.deck') ? e.touches[0].clientX : null; }, { passive: true });
   app.addEventListener('touchend', (e) => {
@@ -305,7 +361,7 @@
     const hide = new Set(CFG.hidden.map(String));
     all = posts.filter((p) => !hide.has(p.id)).map((p) => {
       const c = A.categoryOf(p.text, CFG), [y, m] = p.date.split('-').map(Number);
-      return { ...p, cat: c, title: A.titleOf(p.text) || (p.video ? 'فيديو' : p.images.length ? 'صورة' : 'منشور'), find: A.plain(`${p.text} ${catOf(c).label} ${MONTHS[m - 1]} ${y}`) };
+      return { ...p, cat: c, title: A.titleOf(p.text.replace(/^[^\p{L}]*(خبر\s+)?عاجل\s*[!.:،]*\s*/u, '')) || (p.video ? 'فيديو' : p.images.length ? 'صورة' : 'منشور'), find: A.plain(`${p.text} ${catOf(c).label} ${MONTHS[m - 1]} ${y}`) };
     });
     cat = 'all'; index(); yearNow = years[0]; render();
   }
