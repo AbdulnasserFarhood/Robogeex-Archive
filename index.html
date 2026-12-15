@@ -3,27 +3,35 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>أرشيف منشورات RoboGeex Academy</title>
+<title>RoboGeex Archive</title>
 <meta name="description" content="كل منشورات RoboGeex Academy على فيسبوك، مرتبة حسب السنة والشهر والأسبوع واليوم.">
+<script>
+// قبل الرسم: اختيار الزائر المحفوظ، وإلا إعداد جهازه
+(function () {
+  var t = null; try { t = localStorage.getItem('theme'); } catch (e) {}
+  if (t !== 'dark' && t !== 'light') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  document.documentElement.dataset.theme = t;
+})();
+</script>
 <link rel="icon" href="assets/mascot.png">
-<link rel="stylesheet" href="assets/style.css?v=4">
+<link rel="stylesheet" href="assets/style.css?v=6">
 </head>
 <body>
 <header class="top">
   <div class="wrap top-row">
-    <a href="#home" class="logo" aria-label="بداية الأرشيف"><img src="assets/logo.png" alt="ROBOGEEX academy" width="158" height="46"></a>
+    <a href="#home" class="logo" aria-label="بداية الأرشيف"><img class="on-light" src="assets/logo.png" alt="" width="158" height="46"><img class="on-dark" src="assets/logo-white.png" alt="" width="158" height="46"></a>
     <label class="search">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
       <input id="q" type="search" placeholder="ابحث في كل السنوات" aria-label="ابحث في المنشورات" autocomplete="off">
     </label>
+    <button type="button" class="theme" id="theme"><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/></svg><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg></button>
   </div>
 </header>
-<div id="notice" class="notice" hidden></div>
 <main id="app" class="wrap" tabindex="-1"><p class="loading">نفتح الأرشيف…</p></main>
 <footer class="foot"><div class="wrap" id="foot"></div></footer>
 <dialog id="viewer" aria-label="عرض الصورة"><button type="button" class="x" aria-label="إغلاق">إغلاق</button><img alt=""></dialog>
-<script src="config.js?v=3"></script>
-<script src="assets/normalize.js?v=3"></script>
-<script src="assets/app.js?v=4"></script>
+<script src="config.js?v=6"></script>
+<script src="assets/normalize.js?v=6"></script>
+<script src="assets/app.js?v=6"></script>
 </body>
 </html>
